@@ -11,6 +11,14 @@ export type AiSuggestion = {
   unit: string
 }
 
+export type GeneratedBomItem = {
+  name: string
+  category: string
+  unit: string
+  quantity: number
+  reason: string
+}
+
 const client = new Anthropic()
 
 export async function checkBom(projectId: string): Promise<AiSuggestion[]> {
@@ -75,4 +83,123 @@ Respond with ONLY valid JSON, no markdown, no explanation outside the JSON.`
     : []
 
   return suggestions
+}
+
+function formatDimensionsForPrompt(projectType: string, dimensions: Record<string, string>): string {
+  const d = dimensions
+  switch (projectType) {
+    case "fencing":
+      return [
+        d.linearFeet && `Total fence length: ${d.linearFeet} linear feet`,
+        d.height && `Height: ${d.height} feet`,
+        d.gates && `Number of gates: ${d.gates}`,
+      ].filter(Boolean).join("\n")
+    case "decking": {
+      const sqft = d.lengthFt && d.widthFt ? ` (${Number(d.lengthFt) * Number(d.widthFt)} sq ft)` : ""
+      return [
+        (d.lengthFt || d.widthFt) && `Size: ${d.lengthFt || "?"} ft × ${d.widthFt || "?"} ft${sqft}`,
+        d.heightOffGround && `Height off ground: ${d.heightOffGround}`,
+        d.includeRailing && `Include railing: ${d.includeRailing}`,
+      ].filter(Boolean).join("\n")
+    }
+    case "shed": {
+      const sqft = d.lengthFt && d.widthFt ? ` (${Number(d.lengthFt) * Number(d.widthFt)} sq ft floor)` : ""
+      return [
+        (d.lengthFt || d.widthFt) && `Size: ${d.lengthFt || "?"} ft × ${d.widthFt || "?"} ft${sqft}`,
+        d.wallHeightFt && `Wall height: ${d.wallHeightFt} feet`,
+        d.roofStyle && `Roof style: ${d.roofStyle}`,
+      ].filter(Boolean).join("\n")
+    }
+    case "rabbit_hutch":
+      return [
+        `Size: ${d.lengthFt || "?"} ft × ${d.widthFt || "?"} ft × ${d.heightFt || "?"} ft high`,
+        d.levels && `Levels: ${d.levels}`,
+      ].filter(Boolean).join("\n")
+    case "chicken_coop":
+      return [
+        d.numBirds && `Number of birds: ${d.numBirds}`,
+        d.style && `Style: ${d.style}`,
+        d.includeRun && `Include chicken run: ${d.includeRun}`,
+      ].filter(Boolean).join("\n")
+    case "landscaping": {
+      const sqft = d.lengthFt && d.widthFt ? ` (${Number(d.lengthFt) * Number(d.widthFt)} sq ft)` : ""
+      return [
+        (d.lengthFt || d.widthFt) && `Area: ${d.lengthFt || "?"} ft × ${d.widthFt || "?"} ft${sqft}`,
+        d.scopeType && `Scope type: ${d.scopeType}`,
+      ].filter(Boolean).join("\n")
+    }
+    default:
+      return Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")
+  }
+}
+
+export async function generateBom(params: {
+  projectType: string
+  name: string
+  description: string
+  dimensions: Record<string, string>
+  materialPreference: string
+  locality: string
+  locationState: string
+  locationZip: string
+  budgetEstimate: string
+}): Promise<GeneratedBomItem[]> {
+  const { userId } = await auth()
+  if (!userId) throw new Error("Unauthorized")
+
+  const {
+    projectType, name, description, dimensions, materialPreference,
+    locality, locationState, locationZip, budgetEstimate,
+  } = params
+
+  const locationParts = [locality, locationState, locationZip].filter(Boolean)
+  const locationContext = locationParts.length ? locationParts.join(", ") : null
+  const dimensionText = formatDimensionsForPrompt(projectType, dimensions)
+
+  const prompt = `You are a home renovation expert. A homeowner is starting a new ${projectType.replace(/_/g, " ")} project and needs a complete Bill of Materials.
+
+Project: "${name}"
+${description ? `Description: ${description}` : ""}
+${dimensionText ? `Dimensions:\n${dimensionText}` : ""}
+${materialPreference ? `Material preference: ${materialPreference}` : ""}
+${locationContext ? `Location: ${locationContext}` : ""}
+${budgetEstimate ? `Budget estimate: $${budgetEstimate}` : ""}
+
+Generate a complete, accurate Bill of Materials with realistic quantities calculated from the dimensions provided. Include everything needed: primary materials, fasteners, concrete, hardware, finish coats, and commonly forgotten items.
+
+Return a JSON object with a single key "items" containing an array of objects. Each object must have:
+- "name": specific material name with size/spec (e.g. "4x4x8 Cedar Post", "1-5/8\" Deck Screws 5lb Box") (string)
+- "category": one of: lumber, fasteners, concrete, hardware, finish, tools, safety, landscaping, other (string)
+- "unit": natural unit of measure — each, bag, lb, linear_ft, sq_ft, gallon, board, roll, box (string)
+- "quantity": calculated quantity as a number (number)
+- "reason": one sentence explaining why this item is needed (string)
+
+Calculate quantities precisely based on the dimensions. Return 10-25 items covering the full scope of the project. Order from primary structure to finish work.
+
+Respond with ONLY valid JSON, no markdown, no text outside the JSON object.`
+
+  const stream = client.messages.stream({
+    model: "claude-opus-4-8",
+    max_tokens: 8000,
+    thinking: { type: "adaptive" },
+    messages: [{ role: "user", content: prompt }],
+  })
+
+  const message = await stream.finalMessage()
+
+  const textBlock = message.content.find((b) => b.type === "text")
+  if (!textBlock || textBlock.type !== "text") return []
+
+  const raw = textBlock.text.trim()
+  const jsonStart = raw.indexOf("{")
+  const jsonEnd = raw.lastIndexOf("}")
+  if (jsonStart === -1 || jsonEnd === -1) return []
+
+  try {
+    const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1))
+    const items: GeneratedBomItem[] = Array.isArray(parsed?.items) ? parsed.items : []
+    return items
+  } catch {
+    return []
+  }
 }

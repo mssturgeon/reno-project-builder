@@ -112,6 +112,16 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="locationCity">City / Township / County</Label>
+                <Input
+                  id="locationCity"
+                  name="locationCity"
+                  defaultValue={project.locationCity ?? ""}
+                  placeholder="e.g. Minneapolis, Hennepin County"
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="locationState">State</Label>

@@ -33,16 +33,18 @@ model MaterialPrice {
 }
 
 model Project {
-  id            String   @id @default(cuid())
-  clerkUserId   String
-  name          String
-  description   String?
-  projectType   String
-  locationZip   String?
-  locationState String?
-  status        String   @default("planning")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id             String   @id @default(cuid())
+  clerkUserId    String
+  name           String
+  description    String?
+  projectType    String
+  locationCity   String?
+  locationZip    String?
+  locationState  String?
+  dimensionsJson String?
+  status         String   @default("planning")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   bomItems BomItem[]
 }

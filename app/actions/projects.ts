@@ -31,16 +31,65 @@ export async function updateProject(id: string, formData: FormData) {
     where: { id, clerkUserId: userId },
     data: {
       name: formData.get("name") as string,
-      description: formData.get("description") as string || null,
+      description: (formData.get("description") as string) || null,
       projectType: formData.get("projectType") as string,
-      locationZip: formData.get("locationZip") as string || null,
-      locationState: formData.get("locationState") as string || null,
+      locationCity: (formData.get("locationCity") as string) || null,
+      locationZip: (formData.get("locationZip") as string) || null,
+      locationState: (formData.get("locationState") as string) || null,
       status: formData.get("status") as string,
     },
   })
 
   revalidatePath(`/projects/${id}`)
   redirect(`/projects/${id}`)
+}
+
+export async function createProjectWithBom(
+  projectData: {
+    name: string
+    projectType: string
+    description: string
+    locationCity: string
+    locationState: string
+    locationZip: string
+    dimensionsJson: string
+  },
+  items: Array<{
+    name: string
+    category: string
+    unit: string
+    quantity: number
+  }>
+): Promise<{ id: string }> {
+  const { userId } = await auth()
+  if (!userId) throw new Error("Unauthorized")
+
+  const project = await prisma.project.create({
+    data: {
+      clerkUserId: userId,
+      name: projectData.name,
+      description: projectData.description || null,
+      projectType: projectData.projectType,
+      locationCity: projectData.locationCity || null,
+      locationState: projectData.locationState || null,
+      locationZip: projectData.locationZip || null,
+      dimensionsJson: projectData.dimensionsJson || null,
+      bomItems: {
+        create: items.map((item, idx) => ({
+          name: item.name,
+          quantity: item.quantity,
+          unit: item.unit,
+          notes: item.category,
+          isStub: true,
+          addedByAi: true,
+          sortOrder: idx,
+        })),
+      },
+    },
+  })
+
+  revalidatePath("/")
+  return { id: project.id }
 }
 
 export async function deleteProject(id: string) {
