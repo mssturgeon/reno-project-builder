@@ -24,12 +24,12 @@ type Props = {
   data: WizardData
   onChange: (updates: Partial<WizardData>) => void
   onBack: () => void
-  onGenerate: () => void
-  generating: boolean
+  onNext: () => void
+  loading: boolean
   error: string | null
 }
 
-export function StepLocation({ data, onChange, onBack, onGenerate, generating, error }: Props) {
+export function StepLocation({ data, onChange, onBack, onNext, loading, error }: Props) {
   return (
     <div className="space-y-5">
       <div className="space-y-1.5">
@@ -101,17 +101,17 @@ export function StepLocation({ data, onChange, onBack, onGenerate, generating, e
       )}
 
       <div className="flex justify-between pt-2">
-        <Button variant="outline" onClick={onBack} disabled={generating}>
+        <Button variant="outline" onClick={onBack} disabled={loading}>
           ← Back
         </Button>
-        <Button onClick={onGenerate} disabled={generating}>
-          {generating ? (
+        <Button onClick={onNext} disabled={loading}>
+          {loading ? (
             <span className="flex items-center gap-2">
               <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              Generating BOM…
+              Getting clarifying questions…
             </span>
           ) : (
-            "Generate BOM →"
+            "Next: Clarify →"
           )}
         </Button>
       </div>

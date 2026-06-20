@@ -110,6 +110,29 @@ export function StepDetails({ data, onChange, onBack, onNext }: Props) {
         />
       </div>
 
+      <div className="space-y-1.5">
+        <Label>Build Environment</Label>
+        <div className="flex gap-2">
+          {[
+            { value: false, label: "Outdoor" },
+            { value: true, label: "Indoor" },
+          ].map(({ value, label }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onChange({ isIndoor: value })}
+              className={`flex-1 rounded-lg border py-2 text-sm font-medium transition-colors ${
+                data.isIndoor === value
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-input bg-transparent text-foreground hover:bg-muted"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {fields.length > 0 && (
         <div className="space-y-4">
           <p className="text-sm font-medium text-muted-foreground">Dimensions</p>

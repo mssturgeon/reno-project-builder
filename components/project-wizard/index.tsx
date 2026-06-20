@@ -1,10 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { generateBom } from "@/app/actions/ai"
+import { getClarifications, generateBom } from "@/app/actions/ai"
+import type { AiQuestion } from "@/app/actions/ai"
 import { StepBasics } from "./step-basics"
 import { StepDetails } from "./step-details"
 import { StepLocation } from "./step-location"
+import { StepClarify } from "./step-clarify"
 import { StepReview } from "./step-review"
 import { EMPTY_WIZARD_DATA, PROJECT_TYPE_LABELS } from "./types"
 import type { WizardData, GeneratedBomItem } from "./types"
@@ -13,23 +15,58 @@ const STEPS = [
   { num: 1, label: "Basics" },
   { num: 2, label: "Details" },
   { num: 3, label: "Location" },
-  { num: 4, label: "Review BOM" },
+  { num: 4, label: "Clarify" },
+  { num: 5, label: "Review BOM" },
 ]
 
 export function ProjectWizard() {
   const [step, setStep] = useState(1)
   const [data, setData] = useState<WizardData>(EMPTY_WIZARD_DATA)
+  const [questions, setQuestions] = useState<AiQuestion[]>([])
   const [generatedItems, setGeneratedItems] = useState<GeneratedBomItem[]>([])
-  const [generating, setGenerating] = useState(false)
-  const [genError, setGenError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   function updateData(updates: Partial<WizardData>) {
     setData((prev) => ({ ...prev, ...updates }))
   }
 
+  function setClarificationAnswer(idx: number, answer: string) {
+    setData((prev) => {
+      const next = [...prev.clarifications]
+      next[idx] = { question: questions[idx]?.question ?? "", answer }
+      return { ...prev, clarifications: next }
+    })
+  }
+
+  async function handleLocationNext() {
+    setLoading(true)
+    setError(null)
+    try {
+      const qs = await getClarifications({
+        projectType: data.projectType,
+        name: data.name,
+        description: data.description,
+        dimensions: data.dimensions,
+        materialPreference: data.materialPreference,
+        isIndoor: data.isIndoor,
+      })
+      setQuestions(qs)
+      setData((prev) => ({
+        ...prev,
+        clarifications: qs.map((q) => ({ question: q.question, answer: "" })),
+      }))
+      setStep(4)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to generate clarifying questions")
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function handleGenerate() {
-    setGenerating(true)
-    setGenError(null)
+    setLoading(true)
+    setError(null)
     try {
       const items = await generateBom({
         projectType: data.projectType,
@@ -37,17 +74,19 @@ export function ProjectWizard() {
         description: data.description,
         dimensions: data.dimensions,
         materialPreference: data.materialPreference,
+        isIndoor: data.isIndoor,
         locality: data.locality,
         locationState: data.locationState,
         locationZip: data.locationZip,
         budgetEstimate: data.budgetEstimate,
+        clarifications: data.clarifications,
       })
       setGeneratedItems(items)
-      setStep(4)
+      setStep(5)
     } catch (e) {
-      setGenError(e instanceof Error ? e.message : "Generation failed")
+      setError(e instanceof Error ? e.message : "Generation failed")
     } finally {
-      setGenerating(false)
+      setLoading(false)
     }
   }
 
@@ -86,9 +125,10 @@ export function ProjectWizard() {
           {step === 1 && "What are you building?"}
           {step === 2 && `${PROJECT_TYPE_LABELS[data.projectType] ?? "Project"} — Dimensions & Materials`}
           {step === 3 && "Where is this project?"}
-          {step === 4 && "Review Your AI-Generated BOM"}
+          {step === 4 && "A few quick questions"}
+          {step === 5 && "Review Your AI-Generated BOM"}
         </h2>
-        {step === 4 && (
+        {step === 5 && (
           <p className="mt-1 text-sm text-muted-foreground">
             Uncheck any items you don&apos;t need. Prices can be added from your project page.
           </p>
@@ -116,16 +156,28 @@ export function ProjectWizard() {
           data={data}
           onChange={updateData}
           onBack={() => setStep(2)}
-          onGenerate={handleGenerate}
-          generating={generating}
-          error={genError}
+          onNext={handleLocationNext}
+          loading={loading}
+          error={error}
         />
       )}
       {step === 4 && (
+        <StepClarify
+          questions={questions}
+          clarifications={data.clarifications}
+          onChangeClarification={setClarificationAnswer}
+          onChange={updateData}
+          onBack={() => setStep(3)}
+          onGenerate={handleGenerate}
+          generating={loading}
+          error={error}
+        />
+      )}
+      {step === 5 && (
         <StepReview
           data={data}
           items={generatedItems}
-          onBack={() => setStep(3)}
+          onBack={() => setStep(4)}
         />
       )}
     </div>

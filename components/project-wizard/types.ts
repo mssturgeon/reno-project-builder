@@ -1,13 +1,20 @@
+export type Clarification = {
+  question: string
+  answer: string
+}
+
 export type WizardData = {
   name: string
   projectType: string
   description: string
   dimensions: Record<string, string>
   materialPreference: string
+  isIndoor: boolean
   locality: string
   locationState: string
   locationZip: string
   budgetEstimate: string
+  clarifications: Clarification[]
 }
 
 export type GeneratedBomItem = {
@@ -24,10 +31,12 @@ export const EMPTY_WIZARD_DATA: WizardData = {
   description: "",
   dimensions: {},
   materialPreference: "",
+  isIndoor: false,
   locality: "",
   locationState: "",
   locationZip: "",
   budgetEstimate: "",
+  clarifications: [],
 }
 
 export const PROJECT_TYPE_LABELS: Record<string, string> = {
