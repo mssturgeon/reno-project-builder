@@ -49,6 +49,26 @@ model Project {
   bomItems BomItem[]
 }
 
+model AiInteraction {
+  id           String   @id @default(cuid())
+  sessionId    String
+  projectId    String?
+  clerkUserId  String
+  action       String
+  prompt       String
+  rawResponse  String?
+  parsedOk     Boolean  @default(false)
+  model        String
+  inputTokens  Int?
+  outputTokens Int?
+  latencyMs    Int?
+  createdAt    DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([projectId])
+  @@index([createdAt])
+}
+
 model BomItem {
   id                String    @id @default(cuid())
   projectId         String

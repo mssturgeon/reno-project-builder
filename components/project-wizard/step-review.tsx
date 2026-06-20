@@ -10,6 +10,7 @@ import type { WizardData, GeneratedBomItem } from "./types"
 type Props = {
   data: WizardData
   items: GeneratedBomItem[]
+  sessionId: string
   onBack: () => void
 }
 
@@ -25,7 +26,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   other: "bg-muted text-muted-foreground",
 }
 
-export function StepReview({ data, items, onBack }: Props) {
+export function StepReview({ data, items, sessionId, onBack }: Props) {
   const router = useRouter()
   const [checked, setChecked] = useState<Set<number>>(() => new Set(items.map((_, i) => i)))
   const [saving, setSaving] = useState(false)
@@ -66,7 +67,8 @@ export function StepReview({ data, items, onBack }: Props) {
           locationZip: data.locationZip,
           dimensionsJson: JSON.stringify(data.dimensions),
         },
-        selectedItems
+        selectedItems,
+        sessionId
       )
 
       router.push(`/projects/${result.id}`)

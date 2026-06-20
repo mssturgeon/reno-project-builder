@@ -20,6 +20,9 @@ const STEPS = [
 ]
 
 export function ProjectWizard() {
+  // One session id per wizard run — stitches clarify + generate + save
+  // together as a single training record (linked to projectId at save).
+  const [sessionId] = useState(() => crypto.randomUUID())
   const [step, setStep] = useState(1)
   const [data, setData] = useState<WizardData>(EMPTY_WIZARD_DATA)
   const [questions, setQuestions] = useState<AiQuestion[]>([])
@@ -44,6 +47,7 @@ export function ProjectWizard() {
     setError(null)
     try {
       const qs = await getClarifications({
+        sessionId,
         projectType: data.projectType,
         name: data.name,
         description: data.description,
@@ -69,6 +73,7 @@ export function ProjectWizard() {
     setError(null)
     try {
       const items = await generateBom({
+        sessionId,
         projectType: data.projectType,
         name: data.name,
         description: data.description,
@@ -177,6 +182,7 @@ export function ProjectWizard() {
         <StepReview
           data={data}
           items={generatedItems}
+          sessionId={sessionId}
           onBack={() => setStep(4)}
         />
       )}

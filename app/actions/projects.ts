@@ -59,7 +59,8 @@ export async function createProjectWithBom(
     category: string
     unit: string
     quantity: number
-  }>
+  }>,
+  sessionId?: string
 ): Promise<{ id: string }> {
   const { userId } = await auth()
   if (!userId) throw new Error("Unauthorized")
@@ -87,6 +88,15 @@ export async function createProjectWithBom(
       },
     },
   })
+
+  // Back-link this wizard run's AI interactions (clarify + generate) to the
+  // new project so the full {inputs → BOM} training record is stitched together.
+  if (sessionId) {
+    await prisma.aiInteraction.updateMany({
+      where: { sessionId, clerkUserId: userId, projectId: null },
+      data: { projectId: project.id },
+    })
+  }
 
   revalidatePath("/")
   return { id: project.id }

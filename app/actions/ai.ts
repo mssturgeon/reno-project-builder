@@ -1,5 +1,6 @@
 "use server"
 
+import { randomUUID } from "node:crypto"
 import Anthropic from "@anthropic-ai/sdk"
 import { auth } from "@clerk/nextjs/server"
 import { prisma } from "@/lib/prisma"
@@ -20,6 +21,82 @@ export type GeneratedBomItem = {
 }
 
 const client = new Anthropic()
+
+const MODEL = "claude-opus-4-8"
+
+/**
+ * Runs a Claude call that expects a JSON object back, and ALWAYS writes an
+ * AiInteraction log row (success, parse failure, or API error) before returning.
+ * Logging failures are swallowed so they can never break the user-facing action.
+ */
+async function callClaudeJson<T>(opts: {
+  action: string
+  prompt: string
+  maxTokens: number
+  userId: string
+  sessionId: string
+  projectId?: string | null
+  parse: (parsed: unknown) => T
+  fallback: T
+}): Promise<T> {
+  const start = Date.now()
+  let rawResponse: string | null = null
+  let parsedOk = false
+  let inputTokens: number | null = null
+  let outputTokens: number | null = null
+  let result = opts.fallback
+
+  try {
+    const stream = client.messages.stream({
+      model: MODEL,
+      max_tokens: opts.maxTokens,
+      thinking: { type: "adaptive" },
+      messages: [{ role: "user", content: opts.prompt }],
+    })
+    const message = await stream.finalMessage()
+    inputTokens = message.usage?.input_tokens ?? null
+    outputTokens = message.usage?.output_tokens ?? null
+
+    const textBlock = message.content.find((b) => b.type === "text")
+    if (textBlock && textBlock.type === "text") {
+      rawResponse = textBlock.text
+      const raw = textBlock.text.trim()
+      const jsonStart = raw.indexOf("{")
+      const jsonEnd = raw.lastIndexOf("}")
+      if (jsonStart !== -1 && jsonEnd !== -1) {
+        const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1))
+        result = opts.parse(parsed)
+        parsedOk = true
+      }
+    }
+  } catch (e) {
+    if (rawResponse === null) {
+      rawResponse = `__ERROR__: ${e instanceof Error ? e.message : String(e)}`
+    }
+  } finally {
+    try {
+      await prisma.aiInteraction.create({
+        data: {
+          sessionId: opts.sessionId,
+          projectId: opts.projectId ?? null,
+          clerkUserId: opts.userId,
+          action: opts.action,
+          prompt: opts.prompt,
+          rawResponse,
+          parsedOk,
+          model: MODEL,
+          inputTokens,
+          outputTokens,
+          latencyMs: Date.now() - start,
+        },
+      })
+    } catch (logErr) {
+      console.error("Failed to log AiInteraction:", logErr)
+    }
+  }
+
+  return result
+}
 
 export async function checkBom(projectId: string): Promise<AiSuggestion[]> {
   const { userId } = await auth()
@@ -60,29 +137,19 @@ Return at most 10 suggestions. Only suggest things genuinely missing — do not 
 
 Respond with ONLY valid JSON, no markdown, no explanation outside the JSON.`
 
-  const stream = client.messages.stream({
-    model: "claude-opus-4-8",
-    max_tokens: 4000,
-    thinking: { type: "adaptive" },
-    messages: [{ role: "user", content: prompt }],
+  return callClaudeJson<AiSuggestion[]>({
+    action: "checkBom",
+    prompt,
+    maxTokens: 4000,
+    userId,
+    sessionId: randomUUID(),
+    projectId,
+    fallback: [],
+    parse: (parsed) => {
+      const p = parsed as { suggestions?: unknown }
+      return Array.isArray(p?.suggestions) ? (p.suggestions as AiSuggestion[]) : []
+    },
   })
-
-  const message = await stream.finalMessage()
-
-  const textBlock = message.content.find((b) => b.type === "text")
-  if (!textBlock || textBlock.type !== "text") return []
-
-  const raw = textBlock.text.trim()
-  const jsonStart = raw.indexOf("{")
-  const jsonEnd = raw.lastIndexOf("}")
-  if (jsonStart === -1 || jsonEnd === -1) return []
-
-  const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1))
-  const suggestions: AiSuggestion[] = Array.isArray(parsed?.suggestions)
-    ? parsed.suggestions
-    : []
-
-  return suggestions
 }
 
 function formatDimensionsForPrompt(projectType: string, dimensions: Record<string, string>): string {
@@ -139,6 +206,7 @@ export type AiQuestion = {
 }
 
 export async function getClarifications(params: {
+  sessionId: string
   projectType: string
   name: string
   description: string
@@ -149,7 +217,7 @@ export async function getClarifications(params: {
   const { userId } = await auth()
   if (!userId) throw new Error("Unauthorized")
 
-  const { projectType, name, description, dimensions, materialPreference, isIndoor } = params
+  const { sessionId, projectType, name, description, dimensions, materialPreference, isIndoor } = params
   const dimensionText = formatDimensionsForPrompt(projectType, dimensions)
 
   const prompt = `You are a home renovation expert. A homeowner is planning a ${isIndoor ? "indoor " : ""}${projectType.replace(/_/g, " ")} project and has provided these initial details:
@@ -167,31 +235,22 @@ Return a JSON object with a single key "questions" containing an array of object
 
 Respond with ONLY valid JSON, no markdown, no text outside the JSON object.`
 
-  const stream = client.messages.stream({
-    model: "claude-opus-4-8",
-    max_tokens: 2000,
-    thinking: { type: "adaptive" },
-    messages: [{ role: "user", content: prompt }],
+  return callClaudeJson<AiQuestion[]>({
+    action: "getClarifications",
+    prompt,
+    maxTokens: 2000,
+    userId,
+    sessionId,
+    fallback: [],
+    parse: (parsed) => {
+      const p = parsed as { questions?: unknown }
+      return Array.isArray(p?.questions) ? (p.questions as AiQuestion[]) : []
+    },
   })
-
-  const message = await stream.finalMessage()
-  const textBlock = message.content.find((b) => b.type === "text")
-  if (!textBlock || textBlock.type !== "text") return []
-
-  const raw = textBlock.text.trim()
-  const jsonStart = raw.indexOf("{")
-  const jsonEnd = raw.lastIndexOf("}")
-  if (jsonStart === -1 || jsonEnd === -1) return []
-
-  try {
-    const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1))
-    return Array.isArray(parsed?.questions) ? parsed.questions : []
-  } catch {
-    return []
-  }
 }
 
 export async function generateBom(params: {
+  sessionId: string
   projectType: string
   name: string
   description: string
@@ -208,7 +267,7 @@ export async function generateBom(params: {
   if (!userId) throw new Error("Unauthorized")
 
   const {
-    projectType, name, description, dimensions, materialPreference, isIndoor,
+    sessionId, projectType, name, description, dimensions, materialPreference, isIndoor,
     locality, locationState, locationZip, budgetEstimate, clarifications,
   } = params
 
@@ -241,28 +300,16 @@ Calculate quantities precisely based on the dimensions. Return 10-25 items cover
 
 Respond with ONLY valid JSON, no markdown, no text outside the JSON object.`
 
-  const stream = client.messages.stream({
-    model: "claude-opus-4-8",
-    max_tokens: 8000,
-    thinking: { type: "adaptive" },
-    messages: [{ role: "user", content: prompt }],
+  return callClaudeJson<GeneratedBomItem[]>({
+    action: "generateBom",
+    prompt,
+    maxTokens: 8000,
+    userId,
+    sessionId,
+    fallback: [],
+    parse: (parsed) => {
+      const p = parsed as { items?: unknown }
+      return Array.isArray(p?.items) ? (p.items as GeneratedBomItem[]) : []
+    },
   })
-
-  const message = await stream.finalMessage()
-
-  const textBlock = message.content.find((b) => b.type === "text")
-  if (!textBlock || textBlock.type !== "text") return []
-
-  const raw = textBlock.text.trim()
-  const jsonStart = raw.indexOf("{")
-  const jsonEnd = raw.lastIndexOf("}")
-  if (jsonStart === -1 || jsonEnd === -1) return []
-
-  try {
-    const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1))
-    const items: GeneratedBomItem[] = Array.isArray(parsed?.items) ? parsed.items : []
-    return items
-  } catch {
-    return []
-  }
 }

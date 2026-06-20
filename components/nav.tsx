@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils"
 const links = [
   { href: "/", label: "Projects" },
   { href: "/materials", label: "Materials" },
+  ...(process.env.NODE_ENV !== "production"
+    ? [{ href: "/dev/ai-log", label: "AI Log" }]
+    : []),
 ]
 
 export function Nav() {
