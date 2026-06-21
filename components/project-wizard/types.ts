@@ -9,13 +9,19 @@ export type WizardData = {
   description: string
   dimensions: Record<string, string>
   materialPreference: string
+  qualityTier: string
   isIndoor: boolean
   locality: string
   locationState: string
   locationZip: string
-  budgetEstimate: string
   clarifications: Clarification[]
 }
+
+export const QUALITY_TIERS = [
+  { value: "standard", label: "Standard", hint: "Budget-friendly, builder-grade materials" },
+  { value: "mid", label: "Mid-grade", hint: "Better durability and finish" },
+  { value: "premium", label: "Premium", hint: "Top-tier materials and hardware" },
+]
 
 export type GeneratedBomItem = {
   name: string
@@ -31,11 +37,11 @@ export const EMPTY_WIZARD_DATA: WizardData = {
   description: "",
   dimensions: {},
   materialPreference: "",
+  qualityTier: "standard",
   isIndoor: false,
   locality: "",
   locationState: "",
   locationZip: "",
-  budgetEstimate: "",
   clarifications: [],
 }
 

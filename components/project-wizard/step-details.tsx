@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { WizardData } from "./types"
+import { QUALITY_TIERS } from "./types"
 
 type DimensionField =
   | { key: string; label: string; type: "number"; placeholder?: string; hint?: string }
@@ -100,14 +101,24 @@ export function StepDetails({ data, onChange, onBack, onNext }: Props) {
   return (
     <div className="space-y-5">
       <div className="space-y-1.5">
-        <Label htmlFor="description">Description (optional)</Label>
+        <Label htmlFor="description">Description</Label>
         <Textarea
           id="description"
           value={data.description}
           onChange={(e) => onChange({ description: e.target.value })}
-          placeholder="Any special requirements, existing structures, soil conditions, HOA rules…"
-          rows={3}
+          placeholder="Describe what you're building…"
+          rows={4}
         />
+        <div className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">The more detail, the better the BOM.</span>{" "}
+          Helpful things to mention:
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            <li>Style or construction method (e.g. ship-ladder vs standard stairs)</li>
+            <li>Specific dimensions or spans beyond the fields below</li>
+            <li>Material or finish preferences</li>
+            <li>Existing structures it attaches to, site conditions, or code/HOA constraints</li>
+          </ul>
+        </div>
       </div>
 
       <div className="space-y-1.5">
@@ -187,6 +198,27 @@ export function StepDetails({ data, onChange, onBack, onNext }: Props) {
           </Select>
         </div>
       )}
+
+      <div className="space-y-1.5">
+        <Label>Quality Tier</Label>
+        <div className="grid grid-cols-3 gap-2">
+          {QUALITY_TIERS.map((tier) => (
+            <button
+              key={tier.value}
+              type="button"
+              onClick={() => onChange({ qualityTier: tier.value })}
+              className={`rounded-lg border px-2 py-2.5 text-left transition-colors ${
+                data.qualityTier === tier.value
+                  ? "border-primary bg-primary/5"
+                  : "border-input bg-transparent hover:bg-muted"
+              }`}
+            >
+              <span className="block text-sm font-medium">{tier.label}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{tier.hint}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="flex justify-between pt-2">
         <Button variant="outline" onClick={onBack}>

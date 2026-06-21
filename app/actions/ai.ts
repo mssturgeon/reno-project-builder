@@ -256,19 +256,19 @@ export async function generateBom(params: {
   description: string
   dimensions: Record<string, string>
   materialPreference: string
+  qualityTier: string
   isIndoor: boolean
   locality: string
   locationState: string
   locationZip: string
-  budgetEstimate: string
   clarifications: Array<{ question: string; answer: string }>
 }): Promise<GeneratedBomItem[]> {
   const { userId } = await auth()
   if (!userId) throw new Error("Unauthorized")
 
   const {
-    sessionId, projectType, name, description, dimensions, materialPreference, isIndoor,
-    locality, locationState, locationZip, budgetEstimate, clarifications,
+    sessionId, projectType, name, description, dimensions, materialPreference, qualityTier, isIndoor,
+    locality, locationState, locationZip, clarifications,
   } = params
 
   const locationParts = [locality, locationState, locationZip].filter(Boolean)
@@ -283,8 +283,8 @@ Location type: ${isIndoor ? "INDOOR — use indoor-appropriate materials (SPF/pi
 ${description ? `Description: ${description}` : ""}
 ${dimensionText ? `Dimensions:\n${dimensionText}` : ""}
 ${materialPreference ? `Material preference: ${materialPreference}` : ""}
+Quality tier: ${qualityTier === "premium" ? "Premium — choose top-tier materials, hardware, and finishes" : qualityTier === "mid" ? "Mid-grade — choose materials with better durability and finish than builder-grade" : "Standard — choose budget-friendly, builder-grade materials"}
 ${locationContext ? `Location: ${locationContext}` : ""}
-${budgetEstimate ? `Budget estimate: $${budgetEstimate}` : ""}
 ${answeredClarifications.length > 0 ? `\nAdditional details from the homeowner:\n${answeredClarifications.map((c) => `Q: ${c.question}\nA: ${c.answer}`).join("\n\n")}` : ""}
 
 Generate a complete, accurate Bill of Materials with realistic quantities calculated from the dimensions provided. Include everything needed: primary materials, fasteners, hardware, and commonly forgotten items. Only include finish coats, weatherproofing, or concrete if genuinely required for this specific build.

@@ -79,11 +79,11 @@ export function ProjectWizard() {
         description: data.description,
         dimensions: data.dimensions,
         materialPreference: data.materialPreference,
+        qualityTier: data.qualityTier,
         isIndoor: data.isIndoor,
         locality: data.locality,
         locationState: data.locationState,
         locationZip: data.locationZip,
-        budgetEstimate: data.budgetEstimate,
         clarifications: data.clarifications,
       })
       setGeneratedItems(items)

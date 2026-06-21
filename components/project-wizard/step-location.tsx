@@ -75,25 +75,6 @@ export function StepLocation({ data, onChange, onBack, onNext, loading, error }:
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="budgetEstimate">Budget Estimate (optional)</Label>
-        <div className="relative">
-          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-          <Input
-            id="budgetEstimate"
-            type="number"
-            min={0}
-            value={data.budgetEstimate}
-            onChange={(e) => onChange({ budgetEstimate: e.target.value })}
-            placeholder="0"
-            className="pl-6"
-          />
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Helps Claude tailor material suggestions to your budget.
-        </p>
-      </div>
-
       {error && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error} — please try again.
