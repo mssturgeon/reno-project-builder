@@ -12,8 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Trash2, Pencil, Check, X } from "lucide-react"
-import { updateBomItem, deleteBomItem } from "@/app/actions/bom"
+import { Trash2, Pencil, Check, X, PackageCheck } from "lucide-react"
+import { updateBomItem, deleteBomItem, setBomItemOwned } from "@/app/actions/bom"
 import { toast } from "sonner"
 
 type BomItem = {
@@ -23,6 +23,7 @@ type BomItem = {
   unit: string
   unitPriceSnapshot: number | null
   isStub: boolean
+  isOwned: boolean
   addedByAi: boolean
   notes: string | null
 }
@@ -45,6 +46,13 @@ export function BomTable({ projectId, items }: Props) {
     startTransition(async () => {
       await deleteBomItem(id, projectId)
       toast.success("Item removed")
+    })
+  }
+
+  function handleToggleOwned(item: BomItem) {
+    startTransition(async () => {
+      await setBomItemOwned(item.id, projectId, !item.isOwned)
+      toast.success(item.isOwned ? "Marked as needed" : "Marked as on hand")
     })
   }
 
@@ -79,11 +87,18 @@ export function BomTable({ projectId, items }: Props) {
                 onSave={() => setEditingId(null)}
               />
             ) : (
-              <TableRow key={item.id}>
+              <TableRow key={item.id} className={item.isOwned ? "bg-emerald-50/40" : undefined}>
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{item.name}</span>
-                    {item.isStub && (
+                    <span className={`font-medium ${item.isOwned ? "line-through decoration-emerald-500/50" : ""}`}>
+                      {item.name}
+                    </span>
+                    {item.isOwned && (
+                      <Badge className="bg-emerald-100 text-emerald-800 text-xs hover:bg-emerald-100">
+                        On hand
+                      </Badge>
+                    )}
+                    {item.isStub && !item.isOwned && (
                       <Badge variant="secondary" className="text-xs">
                         Unpriced
                       </Badge>
@@ -101,17 +116,35 @@ export function BomTable({ projectId, items }: Props) {
                 <TableCell className="text-right">{item.quantity}</TableCell>
                 <TableCell className="text-muted-foreground">{item.unit}</TableCell>
                 <TableCell className="text-right">
-                  {item.unitPriceSnapshot != null
-                    ? `$${item.unitPriceSnapshot.toFixed(2)}`
-                    : <span className="text-muted-foreground">—</span>}
+                  {item.isOwned ? (
+                    <span className="text-muted-foreground">—</span>
+                  ) : item.unitPriceSnapshot != null ? (
+                    `$${item.unitPriceSnapshot.toFixed(2)}`
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </TableCell>
                 <TableCell className="text-right font-medium">
-                  {lineTotal(item) != null
-                    ? `$${lineTotal(item)!.toFixed(2)}`
-                    : <span className="text-muted-foreground">—</span>}
+                  {item.isOwned ? (
+                    <span className="text-xs font-normal text-emerald-700">on hand</span>
+                  ) : lineTotal(item) != null ? (
+                    `$${lineTotal(item)!.toFixed(2)}`
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <div className="flex gap-1 justify-end">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className={`h-7 w-7 ${item.isOwned ? "text-emerald-600 hover:text-emerald-600" : ""}`}
+                      title={item.isOwned ? "Marked as on hand — click to mark needed" : "Mark as on hand (already own it)"}
+                      disabled={isPending}
+                      onClick={() => handleToggleOwned(item)}
+                    >
+                      <PackageCheck className="w-3.5 h-3.5" />
+                    </Button>
                     <Button
                       size="icon"
                       variant="ghost"

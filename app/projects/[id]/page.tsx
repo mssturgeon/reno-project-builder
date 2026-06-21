@@ -37,16 +37,19 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     unit: item.unit,
     unitPriceSnapshot: item.unitPriceSnapshot ? Number(item.unitPriceSnapshot) : null,
     isStub: item.isStub,
+    isOwned: item.isOwned,
     addedByAi: item.addedByAi,
     notes: item.notes,
   }))
 
-  const pricedItems = bomItems.filter((i) => i.unitPriceSnapshot != null)
+  // Owned items stay on the plan but are excluded from cost and the unpriced count.
+  const pricedItems = bomItems.filter((i) => !i.isOwned && i.unitPriceSnapshot != null)
   const total = pricedItems.reduce(
     (sum: number, i: typeof bomItems[0]) => sum + i.unitPriceSnapshot! * i.quantity,
     0
   )
-  const stubCount = bomItems.filter((i) => i.isStub).length
+  const stubCount = bomItems.filter((i) => !i.isOwned && i.isStub).length
+  const ownedCount = bomItems.filter((i) => i.isOwned).length
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -87,6 +90,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               {stubCount > 0 && (
                 <p className="text-xs text-muted-foreground mt-1">
                   {stubCount} item{stubCount !== 1 ? "s" : ""} unpriced
+                </p>
+              )}
+              {ownedCount > 0 && (
+                <p className="text-xs text-emerald-700 mt-1">
+                  {ownedCount} on hand (excluded)
                 </p>
               )}
             </CardContent>

@@ -29,11 +29,21 @@ const CATEGORY_COLORS: Record<string, string> = {
 export function StepReview({ data, items, sessionId, onBack }: Props) {
   const router = useRouter()
   const [checked, setChecked] = useState<Set<number>>(() => new Set(items.map((_, i) => i)))
+  const [owned, setOwned] = useState<Set<number>>(() => new Set())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function toggleItem(idx: number) {
     setChecked((prev) => {
+      const next = new Set(prev)
+      if (next.has(idx)) next.delete(idx)
+      else next.add(idx)
+      return next
+    })
+  }
+
+  function toggleOwned(idx: number) {
+    setOwned((prev) => {
       const next = new Set(prev)
       if (next.has(idx)) next.delete(idx)
       else next.add(idx)
@@ -54,8 +64,15 @@ export function StepReview({ data, items, sessionId, onBack }: Props) {
     setError(null)
     try {
       const selectedItems = items
-        .filter((_, i) => checked.has(i))
-        .map(({ name, category, unit, quantity }) => ({ name, category, unit, quantity }))
+        .map((item, i) => ({ item, i }))
+        .filter(({ i }) => checked.has(i))
+        .map(({ item, i }) => ({
+          name: item.name,
+          category: item.category,
+          unit: item.unit,
+          quantity: item.quantity,
+          isOwned: owned.has(i),
+        }))
 
       const result = await createProjectWithBom(
         {
@@ -98,7 +115,8 @@ export function StepReview({ data, items, sessionId, onBack }: Props) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          {checked.size} of {items.length} items selected
+          {checked.size} of {items.length} selected
+          {owned.size > 0 ? ` · ${owned.size} on hand` : ""}
         </p>
         <button
           type="button"
@@ -109,40 +127,72 @@ export function StepReview({ data, items, sessionId, onBack }: Props) {
         </button>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Uncheck items you don&apos;t need. Mark <span className="font-medium">Have it</span> for
+        anything you already own (tools, leftover stock, supplies) — it stays on the plan but
+        won&apos;t be counted in your cost.
+      </p>
+
       <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-        {items.map((item, idx) => (
-          <label
-            key={idx}
-            className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors ${
-              checked.has(idx)
-                ? "border-primary/30 bg-primary/5"
-                : "border-border bg-transparent opacity-50"
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={checked.has(idx)}
-              onChange={() => toggleItem(idx)}
-              className="mt-0.5 shrink-0 accent-primary"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{item.name}</span>
-                <span className="text-sm text-muted-foreground">
-                  × {item.quantity} {item.unit}
-                </span>
-                <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                    CATEGORY_COLORS[item.category] ?? CATEGORY_COLORS.other
-                  }`}
-                >
-                  {item.category}
-                </span>
+        {items.map((item, idx) => {
+          const isChecked = checked.has(idx)
+          const isOwned = owned.has(idx)
+          return (
+            <div
+              key={idx}
+              className={`flex gap-3 rounded-lg border p-3 transition-colors ${
+                !isChecked
+                  ? "border-border bg-transparent opacity-50"
+                  : isOwned
+                  ? "border-emerald-300 bg-emerald-50/50"
+                  : "border-primary/30 bg-primary/5"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isChecked}
+                onChange={() => toggleItem(idx)}
+                className="mt-0.5 shrink-0 cursor-pointer accent-primary"
+                aria-label={`Include ${item.name}`}
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`text-sm font-medium ${isOwned ? "line-through decoration-emerald-500/50" : ""}`}>
+                    {item.name}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    × {item.quantity} {item.unit}
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                      CATEGORY_COLORS[item.category] ?? CATEGORY_COLORS.other
+                    }`}
+                  >
+                    {item.category}
+                  </span>
+                  {isOwned && (
+                    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                      On hand
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">{item.reason}</p>
               </div>
-              <p className="text-xs text-muted-foreground">{item.reason}</p>
+              <button
+                type="button"
+                onClick={() => toggleOwned(idx)}
+                disabled={!isChecked}
+                className={`h-fit shrink-0 self-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-40 ${
+                  isOwned
+                    ? "border-emerald-300 bg-emerald-100 text-emerald-800"
+                    : "border-input bg-transparent text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {isOwned ? "✓ Have it" : "Have it"}
+              </button>
             </div>
-          </label>
-        ))}
+          )
+        })}
       </div>
 
       {error && (

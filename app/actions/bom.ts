@@ -82,6 +82,21 @@ export async function updateBomItem(id: string, projectId: string, formData: For
   revalidatePath(`/projects/${projectId}`)
 }
 
+export async function setBomItemOwned(id: string, projectId: string, isOwned: boolean) {
+  const { userId } = await auth()
+  if (!userId) throw new Error("Unauthorized")
+
+  const project = await prisma.project.findFirst({ where: { id: projectId, clerkUserId: userId } })
+  if (!project) throw new Error("Project not found")
+
+  await prisma.bomItem.update({
+    where: { id },
+    data: { isOwned },
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+}
+
 export async function deleteBomItem(id: string, projectId: string) {
   const { userId } = await auth()
   if (!userId) throw new Error("Unauthorized")

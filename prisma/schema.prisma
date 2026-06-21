@@ -81,6 +81,7 @@ model BomItem {
   unitPriceSnapshot Decimal?  @db.Decimal(10, 2)
   notes             String?
   isStub            Boolean   @default(false)
+  isOwned           Boolean   @default(false)
   addedByAi         Boolean   @default(false)
   sortOrder         Int       @default(0)
   createdAt         DateTime  @default(now())

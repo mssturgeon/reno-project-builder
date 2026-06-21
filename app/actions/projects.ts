@@ -59,6 +59,7 @@ export async function createProjectWithBom(
     category: string
     unit: string
     quantity: number
+    isOwned?: boolean
   }>,
   sessionId?: string
 ): Promise<{ id: string }> {
@@ -82,6 +83,7 @@ export async function createProjectWithBom(
           unit: item.unit,
           notes: item.category,
           isStub: true,
+          isOwned: item.isOwned ?? false,
           addedByAi: true,
           sortOrder: idx,
         })),
